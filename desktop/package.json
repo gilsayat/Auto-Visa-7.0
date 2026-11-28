@@ -1,0 +1,63 @@
+{
+  "name": "us-visa-photo-automator-desktop",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Standalone offline Windows Electron packaging workspace for US Visa Photo Automator",
+  "main": "main.cjs",
+  "scripts": {
+    "prepare-models": "node scripts/prepare-offline-models.mjs",
+    "pack:win-portable": "electron-builder --win portable --x64"
+  },
+  "devDependencies": {
+    "electron": "^35.1.5",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "com.gil.usvisaphotoautomator",
+    "productName": "US Visa Photo Automator",
+    "asar": true,
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "main.cjs",
+      "preload.cjs",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "../dist",
+        "to": "app-web",
+        "filter": [
+          "**/*"
+        ]
+      },
+      {
+        "from": "offline-models",
+        "to": "offline-models",
+        "filter": [
+          "**/*"
+        ]
+      },
+      {
+        "from": "../public/app.ico",
+        "to": "app.ico"
+      }
+    ],
+    "win": {
+      "icon": "../public/app.ico",
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "requestedExecutionLevel": "asInvoker"
+    },
+    "portable": {
+      "artifactName": "US-Visa-Photo-Automator-Portable.exe"
+    }
+  }
+}

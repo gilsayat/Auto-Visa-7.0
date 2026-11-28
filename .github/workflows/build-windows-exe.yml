@@ -1,0 +1,58 @@
+name: Build Windows Offline EXE
+
+on:
+  push:
+    branches: [ main, master ]
+    tags: [ 'v*' ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows-portable:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install web application dependencies
+        run: npm ci
+
+      - name: Run TypeScript typecheck and unit tests
+        run: |
+          npm run lint
+          npx --yes tsx --test src/utils/visaMath.test.ts src/utils/hairMattingRefiner.test.ts src/utils/runtimeAssets.test.ts
+
+      - name: Build production web bundle
+        run: npm run build
+
+      - name: Bundle 100% offline AI models (isnet_fp16 + MediaPipe)
+        run: npm run prepare-models --prefix desktop
+
+      - name: Install Electron desktop builder
+        run: npm install --prefix desktop
+
+      - name: Package single-file portable Windows .exe
+        run: npm run pack:win-portable --prefix desktop
+
+      - name: Upload portable Windows .exe artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: US-Visa-Photo-Automator-Windows-Portable-x64
+          path: desktop/release/US-Visa-Photo-Automator-Portable.exe
+          retention-days: 30
+
+      - name: Publish GitHub Release on version tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: desktop/release/US-Visa-Photo-Automator-Portable.exe

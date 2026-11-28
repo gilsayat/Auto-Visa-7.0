@@ -1,0 +1,5 @@
+{
+  "name": "US Visa Photo Automator",
+  "description": "Automatically crops, centers, pads, and replaces backgrounds for U.S. Visa 2x2 inch photo compliance with high-resolution print sheet export.",
+  "requestFramePermissions": []
+}

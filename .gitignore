@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.playwright-cli/
+desktop/node_modules/
+desktop/offline-models/
+desktop/release/
+*.log
+.DS_Store
