@@ -21,10 +21,9 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '22'
-          cache: 'npm'
 
       - name: Install web application dependencies
-        run: npm ci
+        run: npm install --no-audit --no-fund
 
       - name: Run TypeScript typecheck and unit tests
         run: |
@@ -38,9 +37,11 @@ jobs:
         run: npm run prepare-models --prefix desktop
 
       - name: Install Electron desktop builder
-        run: npm install --prefix desktop
+        run: npm install --prefix desktop --no-audit --no-fund
 
       - name: Package single-file portable Windows .exe
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: false
         run: npm run pack:win-portable --prefix desktop
 
       - name: Upload portable Windows .exe artifact
@@ -48,6 +49,7 @@ jobs:
         with:
           name: US-Visa-Photo-Automator-Windows-Portable-x64
           path: desktop/release/US-Visa-Photo-Automator-Portable.exe
+          if-no-files-found: error
           retention-days: 30
 
       - name: Publish GitHub Release on version tag

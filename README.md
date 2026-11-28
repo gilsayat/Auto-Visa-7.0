@@ -24,9 +24,9 @@ The development server listens on `http://0.0.0.0:3000`.
 This repository includes an automated GitHub Actions workflow (`.github/workflows/build-windows-exe.yml`) that builds a single clickable portable Windows executable (`US-Visa-Photo-Automator-Portable.exe`) with all AI models (`isnet_fp16`, ONNX Runtime WASM, MediaPipe WASM, and `face_landmarker.task`) bundled inside for 100% offline use from day one.
 
 ### Download from GitHub Actions
-1. Push to `main` (or open the **Actions** tab → **Build Windows Portable EXE** → **Run workflow**).
+1. Push to `main` (or open the **Actions** tab → **Build Windows Offline EXE** → **Run workflow**).
 2. Wait for the `windows-latest` job to finish.
-3. Open the completed run and download the `US-Visa-Photo-Automator-Portable-Win64` artifact zip containing `US-Visa-Photo-Automator-Portable.exe`.
+3. Open the completed run and download the `US-Visa-Photo-Automator-Windows-Portable-x64` artifact zip containing `US-Visa-Photo-Automator-Portable.exe`.
 
 ### Publish a GitHub Release
 Push a version tag (for example `v1.0.0`) to automatically attach `US-Visa-Photo-Automator-Portable.exe` to a GitHub Release:
@@ -39,7 +39,7 @@ git push origin v1.0.0
 ### Building the Portable `.exe` Locally on Windows
 
 ```bash
-npm ci
+npm install
 npm run build
 npm run prepare-models --prefix desktop
 npm install --prefix desktop

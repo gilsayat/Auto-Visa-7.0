@@ -4,8 +4,9 @@ import { fileURLToPath } from 'node:url';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const ROOT_DIR = path.resolve(__dirname, '..');
-const OUT_DIR = path.resolve(__dirname, 'offline-models');
+const DESKTOP_DIR = path.resolve(__dirname, '..');
+const ROOT_DIR = path.resolve(__dirname, '../..');
+const OUT_DIR = path.join(DESKTOP_DIR, 'offline-models');
 const IMGLY_OUT = path.join(OUT_DIR, 'imgly');
 const MEDIAPIPE_OUT = path.join(OUT_DIR, 'mediapipe');
 const MEDIAPIPE_WASM_OUT = path.join(MEDIAPIPE_OUT, 'wasm');

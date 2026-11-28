@@ -6,7 +6,7 @@
   "main": "main.cjs",
   "scripts": {
     "prepare-models": "node scripts/prepare-offline-models.mjs",
-    "pack:win-portable": "electron-builder --win portable --x64"
+    "pack:win-portable": "electron-builder --win portable --x64 --publish never"
   },
   "devDependencies": {
     "electron": "^35.1.5",
