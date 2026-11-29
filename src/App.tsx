@@ -22,6 +22,11 @@ import {
   type ProcessingRequest,
 } from './types/visa';
 import type { HairBrushMode } from './utils/hairMattingRefiner';
+import {
+  isExternalFileDrag,
+  isSupportedPortraitFile,
+  pickDroppedPortraitFile,
+} from './utils/runtimeAssets';
 import { clamp } from './utils/visaMath';
 
 const PREF_LAYOUT_KEY = 'usvisa_pref_layout_v1';
@@ -177,8 +182,11 @@ export function App() {
 
   const layoutRef = useRef(layout);
   const bgColorRef = useRef(bgColor);
+  const isProcessingRef = useRef(isProcessing);
+  const dragDepthRef = useRef(0);
   layoutRef.current = layout;
   bgColorRef.current = bgColor;
+  isProcessingRef.current = isProcessing;
   hairEdgeRef.current = hairEdgeLevel;
   activeToolRef.current = activeTool;
   brushModeRef.current = brushMode;
@@ -501,7 +509,12 @@ export function App() {
 
   const handleFileSelection = useCallback(
     async (file: File | undefined) => {
-      if (!file || !file.type.startsWith('image/')) return;
+      if (!file) return;
+      if (!isSupportedPortraitFile(file)) {
+        setStatusMessage('Unsupported file. Drop a JPEG, PNG, or WebP portrait.');
+        setStatusTone('error');
+        return;
+      }
 
       setLastFileName(stripExtension(file.name));
       setLastSavedFilePath(null);
@@ -903,25 +916,66 @@ export function App() {
     triggerLiveRender,
   ]);
 
-  const onDragOver = (e: React.DragEvent) => {
-    e.preventDefault();
-    e.dataTransfer.dropEffect = 'copy';
-    if (!isDragOver) setIsDragOver(true);
-  };
+  // Full-window drag-and-drop so portraits can be dropped anywhere on the desktop/web app
+  useEffect(() => {
+    const handleWindowDragEnter = (e: DragEvent) => {
+      if (!isExternalFileDrag(e.dataTransfer)) return;
+      e.preventDefault();
+      dragDepthRef.current += 1;
+      setIsDragOver(true);
+    };
 
-  const onDragLeave = (e: React.DragEvent) => {
-    e.preventDefault();
-    setIsDragOver(false);
-  };
+    const handleWindowDragOver = (e: DragEvent) => {
+      if (!isExternalFileDrag(e.dataTransfer)) return;
+      e.preventDefault();
+      if (e.dataTransfer) {
+        e.dataTransfer.dropEffect = isProcessingRef.current ? 'none' : 'copy';
+      }
+      setIsDragOver(true);
+    };
 
-  const onDrop = (e: React.DragEvent) => {
-    e.preventDefault();
-    setIsDragOver(false);
-    const file = e.dataTransfer.files?.[0];
-    if (file) {
-      void handleFileSelection(file);
-    }
-  };
+    const handleWindowDragLeave = (e: DragEvent) => {
+      if (!isExternalFileDrag(e.dataTransfer)) return;
+      e.preventDefault();
+      dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
+      if (dragDepthRef.current === 0) {
+        setIsDragOver(false);
+      }
+    };
+
+    const handleWindowDrop = (e: DragEvent) => {
+      const hasExternalFiles = isExternalFileDrag(e.dataTransfer);
+      if (hasExternalFiles) {
+        e.preventDefault();
+      }
+      dragDepthRef.current = 0;
+      setIsDragOver(false);
+      if (!hasExternalFiles || isProcessingRef.current) return;
+      const dropped = pickDroppedPortraitFile(e.dataTransfer?.files);
+      if (dropped) {
+        void handleFileSelection(dropped);
+      }
+    };
+
+    const handleWindowBlur = () => {
+      dragDepthRef.current = 0;
+      setIsDragOver(false);
+    };
+
+    window.addEventListener('dragenter', handleWindowDragEnter);
+    window.addEventListener('dragover', handleWindowDragOver);
+    window.addEventListener('dragleave', handleWindowDragLeave);
+    window.addEventListener('drop', handleWindowDrop);
+    window.addEventListener('blur', handleWindowBlur);
+
+    return () => {
+      window.removeEventListener('dragenter', handleWindowDragEnter);
+      window.removeEventListener('dragover', handleWindowDragOver);
+      window.removeEventListener('dragleave', handleWindowDragLeave);
+      window.removeEventListener('drop', handleWindowDrop);
+      window.removeEventListener('blur', handleWindowBlur);
+    };
+  }, [handleFileSelection]);
 
   const getCanvasPointerMetrics = (clientX: number, clientY: number) => {
     const rect = canvasBoxRef.current?.getBoundingClientRect();
@@ -1168,7 +1222,7 @@ export function App() {
   return (
     <div
       data-has-image={hasImage ? 'true' : 'false'}
-      className="flex h-screen w-screen flex-col overflow-hidden bg-[#121214] text-[#F4F4F5] select-none"
+      className="relative flex h-screen w-screen flex-col overflow-hidden bg-[#121214] text-[#F4F4F5] select-none"
     >
       {/* Hidden file input fallback */}
       <input
@@ -1233,9 +1287,6 @@ export function App() {
                 e.preventDefault();
               }
             }}
-            onDragOver={onDragOver}
-            onDragLeave={onDragLeave}
-            onDrop={onDrop}
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}
             onPointerUp={onPointerUp}
@@ -1881,6 +1932,31 @@ export function App() {
 
       {/* FLOATING OFFLINE TOAST (Web/PWA only) */}
       {!isBundledElectron && <OfflineIndicator />}
+
+      {/* FULL-WINDOW DRAG-AND-DROP OVERLAY */}
+      {isDragOver && (
+        <div
+          data-testid="window-drop-overlay"
+          className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-[#0B0B0D]/75 p-5 backdrop-blur-[2px]"
+        >
+          <div className="flex h-full w-full items-center justify-center rounded-[8px] border-2 border-dashed border-[#0066FF] bg-[#0066FF]/[0.06]">
+            <div className="rounded-[6px] border border-[#2E2E36] bg-[#16161A]/95 px-6 py-4 text-center shadow-2xl">
+              <p className="text-[15px] font-semibold text-[#F4F4F5]">
+                {isProcessing
+                  ? 'Finishing current portrait...'
+                  : hasImage
+                    ? 'Drop portrait to replace'
+                    : 'Drop portrait to load'}
+              </p>
+              <p className="mt-1 text-[12px] text-[#A1A1AA]">
+                {isProcessing
+                  ? 'Wait for background removal to finish before dropping another file'
+                  : 'JPEG, PNG, or WebP · Drop anywhere in the window'}
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* MODAL DIALOGS */}
       <InstallGuideDialog

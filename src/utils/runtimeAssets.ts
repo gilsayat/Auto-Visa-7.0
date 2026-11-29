@@ -258,3 +258,62 @@ export function isExcludedDesktopWebAsset(relPosixPath: string): boolean {
   return false;
 }
 
+const SUPPORTED_PORTRAIT_EXTENSIONS = /\.(jpe?g|jfif|png|webp|bmp|gif|avif)$/i;
+
+/**
+ * Validates whether a dropped or selected file is a supported portrait image.
+ * Falls back to filename extension because Windows Explorer / WebView2 drops
+ * can occasionally supply an empty MIME type string.
+ */
+export function isSupportedPortraitFile(
+  file: { name?: string; type?: string } | null | undefined
+): boolean {
+  if (!file) return false;
+  const mime = (file.type ?? '').trim().toLowerCase();
+  if (mime.startsWith('image/')) return true;
+  const name = (file.name ?? '').trim();
+  return SUPPORTED_PORTRAIT_EXTENSIONS.test(name);
+}
+
+/**
+ * Detects whether a browser DragEvent carries external OS files rather than
+ * internal text selection or UI element drags.
+ */
+export function isExternalFileDrag(
+  dataTransfer:
+    | {
+        types?: ArrayLike<string> | null;
+        files?: ArrayLike<unknown> | null;
+      }
+    | null
+    | undefined
+): boolean {
+  if (!dataTransfer) return false;
+  if (dataTransfer.files && dataTransfer.files.length > 0) return true;
+  const types = dataTransfer.types;
+  if (!types) return false;
+  for (let i = 0; i < types.length; i++) {
+    if (types[i] === 'Files') return true;
+  }
+  return false;
+}
+
+/**
+ * Picks the best portrait file from a dropped FileList, preferring the first
+ * supported image file when multiple files are dropped, or returning the first
+ * file so the UI can report an unsupported-file error.
+ */
+export function pickDroppedPortraitFile<T extends { name?: string; type?: string }>(
+  files: ArrayLike<T> | null | undefined
+): T | undefined {
+  if (!files || files.length === 0) return undefined;
+  for (let i = 0; i < files.length; i++) {
+    const candidate = files[i];
+    if (isSupportedPortraitFile(candidate)) {
+      return candidate;
+    }
+  }
+  return files[0];
+}
+
+

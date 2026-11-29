@@ -156,4 +156,38 @@ test('isExcludedDesktopWebAsset strips duplicate ONNX WASM and web-only PWA file
   assert.equal(isExcludedDesktopWebAsset('assets/ort.bundle.min-DnfmZ1Xa.js'), false);
 });
 
+test('isSupportedPortraitFile accepts image MIME types and Windows empty-MIME extensions, rejecting non-images', async () => {
+  const { isSupportedPortraitFile } = await import('./runtimeAssets');
+  assert.equal(isSupportedPortraitFile({ name: 'photo.jpg', type: 'image/jpeg' }), true);
+  assert.equal(isSupportedPortraitFile({ name: 'portrait.PNG', type: '' }), true);
+  assert.equal(isSupportedPortraitFile({ name: 'headshot.webp', type: '' }), true);
+  assert.equal(isSupportedPortraitFile({ name: 'camera_upload.jfif', type: '' }), true);
+  assert.equal(isSupportedPortraitFile({ name: 'document.pdf', type: 'application/pdf' }), false);
+  assert.equal(isSupportedPortraitFile({ name: 'notes.txt', type: '' }), false);
+  assert.equal(isSupportedPortraitFile(null), false);
+});
+
+test('isExternalFileDrag distinguishes OS file drags from internal text drags', async () => {
+  const { isExternalFileDrag } = await import('./runtimeAssets');
+  assert.equal(isExternalFileDrag({ types: ['Files'], files: [] }), true);
+  assert.equal(isExternalFileDrag({ types: [], files: [{ name: 'a.jpg' }] }), true);
+  assert.equal(isExternalFileDrag({ types: ['text/plain'], files: [] }), false);
+  assert.equal(isExternalFileDrag(null), false);
+});
+
+test('pickDroppedPortraitFile prefers the first supported image when multiple files are dropped', async () => {
+  const { pickDroppedPortraitFile } = await import('./runtimeAssets');
+  const mixed = [
+    { name: 'readme.txt', type: 'text/plain' },
+    { name: 'visa_portrait.jpg', type: '' },
+    { name: 'second.png', type: 'image/png' },
+  ];
+  assert.equal(pickDroppedPortraitFile(mixed)?.name, 'visa_portrait.jpg');
+
+  const unsupportedOnly = [{ name: 'application.pdf', type: 'application/pdf' }];
+  assert.equal(pickDroppedPortraitFile(unsupportedOnly)?.name, 'application.pdf');
+  assert.equal(pickDroppedPortraitFile([]), undefined);
+});
+
+
 
