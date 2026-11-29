@@ -24,7 +24,27 @@ export function useOfflineModels() {
   useEffect(() => {
     if (isBundledElectron) {
       setSwReady(true);
-      return;
+      // Warm up bundled offline models quietly during idle time after first paint so
+      // startup stays instant while the first portrait processes faster.
+      let cancelled = false;
+      const runWarmup = () => {
+        if (cancelled) return;
+        void preloadFaceLandmarker().catch(() => {});
+        void preloadBackgroundRemoval().catch(() => {});
+      };
+      const timerId = window.setTimeout(() => {
+        const ric = (window as unknown as { requestIdleCallback?: (cb: () => void) => number })
+          .requestIdleCallback;
+        if (typeof ric === 'function') {
+          ric(runWarmup);
+        } else {
+          runWarmup();
+        }
+      }, 800);
+      return () => {
+        cancelled = true;
+        window.clearTimeout(timerId);
+      };
     }
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.ready
@@ -36,11 +56,11 @@ export function useOfflineModels() {
   const cacheModelsForOffline = useCallback(async () => {
     if (isBundledElectron || cacheState === 'caching') return;
     setCacheState('caching');
-    setProgressText('Caching Vision Transformer...');
+    setProgressText('Caching offline models...');
 
     try {
       await preloadBackgroundRemoval((msg) => setProgressText(msg));
-      setProgressText('Caching Face Landmarker...');
+      setProgressText('Caching face landmark model...');
       await preloadFaceLandmarker();
 
       try {
@@ -49,11 +69,11 @@ export function useOfflineModels() {
         // Ignore storage errors
       }
       setCacheState('ready');
-      setProgressText('All AI models cached for offline use');
+      setProgressText('Offline models ready');
     } catch (err) {
       console.warn('Offline model pre-cache failed:', err);
       setCacheState('error');
-      setProgressText('Model download failed (local matting fallback still works offline)');
+      setProgressText('Model download failed (offline fallback still available)');
     }
   }, [cacheState, isBundledElectron]);
 

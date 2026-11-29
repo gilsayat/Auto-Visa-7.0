@@ -61,6 +61,8 @@ async function getFaceLandmarker(): Promise<FaceLandmarker | null> {
           },
           runningMode: 'IMAGE',
           numFaces: 3,
+          minFaceDetectionConfidence: 0.35,
+          minFacePresenceConfidence: 0.35,
           outputFaceBlendshapes: false,
           outputFacialTransformationMatrixes: false,
         });
@@ -75,29 +77,36 @@ async function getFaceLandmarker(): Promise<FaceLandmarker | null> {
   return landmarkerPromise;
 }
 
-// MediaPipe 468-landmark indices matching Dlib 68-point eye, nose bridge, and chin geometry
+// MediaPipe 468-landmark indices matching eye, nose bridge, forehead top, cheek contour, and chin geometry
 const LEFT_EYE_INDICES = [33, 160, 158, 133, 153, 144];
 const RIGHT_EYE_INDICES = [362, 385, 387, 263, 373, 380];
 const NOSE_BRIDGE_INDEX = 168;
+const FOREHEAD_TOP_INDEX = 10;
 const CHIN_INDEX = 152;
+const LEFT_CHEEK_CONTOUR_INDEX = 234;
+const RIGHT_CHEEK_CONTOUR_INDEX = 454;
 
 function clamp(val: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, val));
 }
 
-function createProxyCanvas(source: HTMLImageElement, maxDim: number): { canvas: HTMLCanvasElement; ratio: number } {
-  const srcW = source.naturalWidth || source.width;
-  const srcH = source.naturalHeight || source.height;
-  if (srcW <= maxDim && srcH <= maxDim) {
-    const c = document.createElement('canvas');
-    c.width = srcW;
-    c.height = srcH;
-    const ctx = c.getContext('2d');
-    ctx?.drawImage(source, 0, 0);
-    return { canvas: c, ratio: 1 };
+function getSourceDimensions(source: HTMLImageElement | HTMLCanvasElement): { width: number; height: number } {
+  if (source instanceof HTMLImageElement) {
+    return {
+      width: source.naturalWidth || source.width,
+      height: source.naturalHeight || source.height,
+    };
   }
+  return { width: source.width, height: source.height };
+}
 
-  const scale = Math.min(maxDim / srcW, maxDim / srcH);
+function createProxyCanvas(
+  source: HTMLImageElement | HTMLCanvasElement,
+  maxDim: number,
+  fillWhiteBg: boolean
+): HTMLCanvasElement {
+  const { width: srcW, height: srcH } = getSourceDimensions(source);
+  const scale = srcW <= maxDim && srcH <= maxDim ? 1 : Math.min(maxDim / srcW, maxDim / srcH);
   const w = Math.max(1, Math.round(srcW * scale));
   const h = Math.max(1, Math.round(srcH * scale));
   const c = document.createElement('canvas');
@@ -105,25 +114,32 @@ function createProxyCanvas(source: HTMLImageElement, maxDim: number): { canvas: 
   c.height = h;
   const ctx = c.getContext('2d');
   if (ctx) {
+    if (fillWhiteBg) {
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(0, 0, w, h);
+    }
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(source, 0, 0, w, h);
   }
-  return { canvas: c, ratio: srcW / w };
+  return c;
 }
 
 /**
- * Detects facial landmarks (eyes, nose bridge, chin, eye slope) on the original portrait,
- * replicating VisaPhotoProcessor.cs Dlib landmark math.
+ * Detects facial landmarks (eyes, nose bridge, forehead, cheek contour, chin, eye slope)
+ * on the portrait image or extracted foreground canvas for Auto-Snap framing.
  */
-export async function detectFaceMetrics(originalImage: HTMLImageElement): Promise<DetectedFaceMetrics> {
-  const origW = originalImage.naturalWidth || originalImage.width;
-  const origH = originalImage.naturalHeight || originalImage.height;
+export async function detectFaceMetrics(
+  source: HTMLImageElement | HTMLCanvasElement,
+  options?: { fillWhiteBg?: boolean }
+): Promise<DetectedFaceMetrics> {
+  const { width: origW, height: origH } = getSourceDimensions(source);
+  const fillWhiteBg = options?.fillWhiteBg ?? false;
 
   try {
     const landmarker = await getFaceLandmarker();
     if (landmarker) {
-      const { canvas: proxy } = createProxyCanvas(originalImage, 800);
+      const proxy = createProxyCanvas(source, 1280, fillWhiteBg);
       enterMediaPipeLogFilter();
       let result;
       try {
@@ -133,7 +149,7 @@ export async function detectFaceMetrics(originalImage: HTMLImageElement): Promis
       }
 
       if (result.faceLandmarks && result.faceLandmarks.length > 0) {
-        // Select largest face by bounding box area (matching Dlib OrderByDescending(r => r.Width * r.Height))
+        // Select largest face by bounding box area
         let bestFace = result.faceLandmarks[0];
         let bestArea = -1;
         for (const lm of result.faceLandmarks) {
@@ -174,9 +190,16 @@ export async function detectFaceMetrics(originalImage: HTMLImageElement): Promis
 
         const noseX = bestFace[NOSE_BRIDGE_INDEX].x * origW;
         const chinY = bestFace[CHIN_INDEX].y * origH;
+        const foreheadTopX = bestFace[FOREHEAD_TOP_INDEX].x * origW;
+        const foreheadTopY = bestFace[FOREHEAD_TOP_INDEX].y * origH;
+        const leftCheekX = bestFace[LEFT_CHEEK_CONTOUR_INDEX].x * origW;
+        const rightCheekX = bestFace[RIGHT_CHEEK_CONTOUR_INDEX].x * origW;
 
         const eyeX = ((avgLeftX + avgRightX) / 2 + noseX) / 2;
         const eyeY = (avgLeftY + avgRightY) / 2;
+        const contourCenterX = (leftCheekX + rightCheekX) / 2;
+        const faceCenterX = eyeX * 0.7 + contourCenterX * 0.3;
+        const faceWidth = Math.abs(rightCheekX - leftCheekX);
 
         // Ensure left eye is smaller X so angle is normalized regardless of viewer vs subject orientation
         const leftPt = avgLeftX <= avgRightX ? { x: avgLeftX, y: avgLeftY } : { x: avgRightX, y: avgRightY };
@@ -189,6 +212,10 @@ export async function detectFaceMetrics(originalImage: HTMLImageElement): Promis
           eyeX,
           eyeY,
           chinY,
+          foreheadTopX,
+          foreheadTopY,
+          faceCenterX,
+          faceWidth,
           detectedEyeSlopeDeg,
           autoTiltDeg,
           faceFound: true,
@@ -199,11 +226,11 @@ export async function detectFaceMetrics(originalImage: HTMLImageElement): Promis
     console.warn('Face landmark detection error, falling back to default portrait geometry:', err);
   }
 
-  // Exact fallback from VisaPhotoProcessor.cs lines 110-117
   return {
     eyeX: origW / 2,
     eyeY: origH * 0.4,
     chinY: origH * 0.65,
+    faceCenterX: origW / 2,
     detectedEyeSlopeDeg: 0,
     autoTiltDeg: 0,
     faceFound: false,

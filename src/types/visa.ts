@@ -37,6 +37,10 @@ export interface DetectedFaceMetrics {
   eyeX: number;
   eyeY: number;
   chinY: number;
+  foreheadTopX?: number;
+  foreheadTopY?: number;
+  faceCenterX?: number;
+  faceWidth?: number;
   detectedEyeSlopeDeg: number;
   autoTiltDeg: number;
   faceFound: boolean;

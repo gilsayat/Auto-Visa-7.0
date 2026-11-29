@@ -72,7 +72,7 @@ function guessMime(filePath) {
   return MIME_TYPES[ext] || 'application/octet-stream';
 }
 
-function createResponseFromFile(filePath) {
+function createResponseFromFile(filePath, isImmutableModel = false) {
   const data = fs.readFileSync(filePath);
   return new Response(data, {
     status: 200,
@@ -83,7 +83,7 @@ function createResponseFromFile(filePath) {
       'Cross-Origin-Opener-Policy': 'same-origin',
       'Cross-Origin-Embedder-Policy': 'require-corp',
       'Cross-Origin-Resource-Policy': 'same-origin',
-      'Cache-Control': 'no-cache',
+      'Cache-Control': isImmutableModel ? 'public, max-age=86400, immutable' : 'public, max-age=3600',
     },
   });
 }
@@ -101,7 +101,7 @@ function registerAppProtocol() {
         const rel = pathname.slice('/models/'.length);
         const modelFile = safeResolveWithin(modelsDir, rel);
         if (modelFile && fs.existsSync(modelFile) && fs.statSync(modelFile).isFile()) {
-          return createResponseFromFile(modelFile);
+          return createResponseFromFile(modelFile, true);
         }
         return new Response('Model asset not found', { status: 404 });
       }
@@ -225,9 +225,16 @@ function createMainWindow() {
   });
 
   win.setMenuBarVisibility(false);
-  win.once('ready-to-show', () => {
+
+  // Reveal the dark studio shell as soon as DOM is ready or first paint completes to minimize cold-open delay
+  let shown = false;
+  const revealWindow = () => {
+    if (shown || win.isDestroyed()) return;
+    shown = true;
     win.show();
-  });
+  };
+  win.webContents.once('dom-ready', revealWindow);
+  win.once('ready-to-show', revealWindow);
 
   // Prevent navigation to external URLs inside the desktop shell
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));

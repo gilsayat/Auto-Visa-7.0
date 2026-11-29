@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BackgroundColorOption, PrintLayout, type ProcessingRequest } from '../types/visa';
 import {
+  canvasPointToMattePoint,
+  computeAutoSnapParams,
   computeComplianceReport,
   computeTransformParams,
   getSheetMetrics,
@@ -66,6 +68,65 @@ test('computeComplianceReport flags ADJUST when zoomed too far, panned off-cente
   assert.equal(report.overallPass, false);
 });
 
+test('computeAutoSnapParams optimizes pan and zoom for tall-hair and short-hair portraits within US Visa 2x2 bounds', () => {
+  const tallHair: MasterGeometry = {
+    eyeX: 1120,
+    eyeY: 620,
+    hairTopY: 320, // eyeToHair = 300 (60% of 500px head)
+    chinY: 820, // eyeToChin = 200 (40% of 500px head)
+    faceCenterX: 1135,
+    detectedEyeSlopeDeg: 3.0,
+    autoTiltDeg: -3.0,
+    sourceWidth: 1800,
+    sourceHeight: 1600,
+  };
+  const snapTall = computeAutoSnapParams(tallHair);
+  const reportTall = computeComplianceReport(tallHair, { ...defaultReq, ...snapTall });
+  assert.equal(reportTall.overallPass, true);
+  // Crown should not clip above MAX 1 3/8" boundary (y = 38 on 600px canvas)
+  const tTall = computeTransformParams(tallHair, { ...defaultReq, ...snapTall }, 600);
+  const crownY =
+    tTall.targetEyeYOnCanvas +
+    tTall.panYPx +
+    (tallHair.hairTopY - tallHair.eyeY) * tTall.scale * Math.cos((tTall.totalTiltDeg * Math.PI) / 180);
+  assert.ok(crownY >= 38, `Expected crownY >= 38, got ${crownY}`);
+
+  const shortHairLongChin: MasterGeometry = {
+    eyeX: 400,
+    eyeY: 300,
+    hairTopY: 180, // eyeToHair = 120 (30%)
+    chinY: 580, // eyeToChin = 280 (70%)
+    faceCenterX: 392,
+    detectedEyeSlopeDeg: -1.5,
+    autoTiltDeg: 1.5,
+    sourceWidth: 1000,
+    sourceHeight: 1000,
+  };
+  const snapShort = computeAutoSnapParams(shortHairLongChin);
+  const reportShort = computeComplianceReport(shortHairLongChin, { ...defaultReq, ...snapShort });
+  assert.equal(reportShort.overallPass, true);
+});
+
+test('computeAutoSnapParams levels severe head tilt and zooms wide off-center portraits', () => {
+  const wideTilted: MasterGeometry = {
+    eyeX: 1850,
+    eyeY: 420,
+    hairTopY: 340,
+    chinY: 520, // small 180px head on a 2400x1600 full-body shot
+    faceCenterX: 1854,
+    detectedEyeSlopeDeg: 18.0,
+    autoTiltDeg: -15.0, // clamped at -15°, residual 3° handled by Auto-Snap
+    sourceWidth: 2400,
+    sourceHeight: 1600,
+  };
+  const snap = computeAutoSnapParams(wideTilted);
+  assert.equal(snap.tilt, -3);
+  const t = computeTransformParams(wideTilted, { ...defaultReq, ...snap }, 600);
+  assert.ok(t.scale > 1.8, `Expected strong zoom-in scale > 1.8 for small wide-shot face, got ${t.scale}`);
+  const report = computeComplianceReport(wideTilted, { ...defaultReq, ...snap });
+  assert.equal(report.overallPass, true);
+});
+
 test('getSheetMetrics returns exact 600 DPI dimensions for all four layouts', () => {
   const m2x2 = getSheetMetrics(PrintLayout.Digital2x2, 600);
   assert.deepEqual([m2x2.widthPx, m2x2.heightPx, m2x2.photoCount], [1200, 1200, 1]);
@@ -90,4 +151,36 @@ test('patchJpegDpiBytes writes 600 DPI into valid JFIF APP0 header', () => {
   assert.equal(jfif[13], 1);
   assert.equal((jfif[14] << 8) | jfif[15], 600);
   assert.equal((jfif[16] << 8) | jfif[17], 600);
+});
+
+test('canvasPointToMattePoint accurately inverts pan, zoom, and tilt transforms', () => {
+  const req: ProcessingRequest = {
+    ...defaultReq,
+    panX: 8.5,
+    panY: -4.2,
+    zoomOffset: 24,
+    tilt: 5.5,
+  };
+  const t = computeTransformParams(baseGeometry, req, 600);
+  const rad = (t.totalTiltDeg * Math.PI) / 180;
+  const cos = Math.cos(rad);
+  const sin = Math.sin(rad);
+
+  const matteSamples = [
+    { x: 500, y: 400 }, // eye midpoint
+    { x: 420, y: 245 }, // left crown hair
+    { x: 615, y: 310 }, // right temple
+  ];
+
+  for (const pt of matteSamples) {
+    const dx = (pt.x - baseGeometry.eyeX) * t.scale;
+    const dy = (pt.y - baseGeometry.eyeY) * t.scale;
+    const canvasX = 300 + t.panXPx + (dx * cos - dy * sin);
+    const canvasY = t.targetEyeYOnCanvas + t.panYPx + (dx * sin + dy * cos);
+
+    const inv = canvasPointToMattePoint(canvasX, canvasY, baseGeometry, req, 600);
+    assert.ok(Math.abs(inv.mx - pt.x) < 1e-4, `Expected mx=${pt.x}, got ${inv.mx}`);
+    assert.ok(Math.abs(inv.my - pt.y) < 1e-4, `Expected my=${pt.y}, got ${inv.my}`);
+    assert.ok(Math.abs(inv.scale - t.scale) < 1e-6);
+  }
 });

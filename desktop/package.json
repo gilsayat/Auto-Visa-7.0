@@ -15,6 +15,7 @@
   "build": {
     "appId": "com.gil.usvisaphotoautomator",
     "productName": "US Visa Photo Automator",
+    "compression": "store",
     "asar": true,
     "directories": {
       "output": "release"

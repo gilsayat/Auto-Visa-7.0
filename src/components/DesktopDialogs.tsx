@@ -109,7 +109,7 @@ export const InstallGuideDialog: React.FC<InstallGuideDialogProps> = ({
               </span>
             </div>
             <p className="mt-1 text-[11px] text-[#9A9AA0]">
-              Download the Vision Transformer and Face Landmarker models once so background removal
+              Download the background removal and face landmark models once so photo processing
               works completely offline.
             </p>
             {!offlineReady && (
@@ -158,11 +158,19 @@ export const ShortcutsDialog: React.FC<ShortcutsDialogProps> = ({ open, onClose 
   const shortcuts: Array<[string, string]> = [
     ['Ctrl + O', 'Open Portrait'],
     ['Ctrl + S', 'Save 600 DPI Print Sheet'],
-    ['Drag Canvas', 'Pan Portrait'],
+    ['Drag / Right-Drag', 'Pan Portrait (Right-Drag in Brush Mode)'],
     ['Mouse Wheel / + / -', 'Zoom Toward Cursor'],
-    ['Shift + Wheel / [ / ]', 'Tilt Portrait (±0.5°)'],
+    ['[ / ]', 'Tilt (±0.5°) or Brush Size'],
+    ['Shift + [ / ]', 'Brush Feather (±10%)'],
     ['Arrow Keys', 'Fine Pan Nudge (Shift for faster)'],
-    ['R', 'Snap to AI Crop'],
+    ['B', 'Toggle Refine Hair Brush'],
+    ['1 / 2 / 3', 'Refine / Restore / Erase Brush Mode'],
+    ['Alt (Hold)', 'Invert Brush Action'],
+    ['Shift + Click', 'Straight Brush Line'],
+    ['V', 'Cycle Inspect View (Visa / Dark / Overlay)'],
+    ['Ctrl + Z / Ctrl + Shift + Z', 'Undo / Redo Brush Stroke'],
+    ['Hold Space', 'Compare Original Portrait'],
+    ['R', 'Auto-Snap to Visa Crop'],
     ['G', 'Toggle Visa Blueprint Guide'],
   ];
 
