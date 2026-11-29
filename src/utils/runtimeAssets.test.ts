@@ -71,3 +71,21 @@ test('extractRequiredImglyChunks throws if a required resource key is missing', 
     /Missing required resource entry/
   );
 });
+
+test('selectRequiredMediaPipeWasmFiles keeps only SIMD runtime files and drops unused duplicates', async () => {
+  const { selectRequiredMediaPipeWasmFiles } = await import('./runtimeAssets');
+  const selected = selectRequiredMediaPipeWasmFiles([
+    'vision_wasm_internal.js',
+    'vision_wasm_internal.wasm',
+    'vision_wasm_module_internal.js',
+    'vision_wasm_module_internal.wasm',
+    'vision_wasm_nosimd_internal.js',
+    'vision_wasm_nosimd_internal.wasm',
+  ]);
+  assert.deepEqual(selected, ['vision_wasm_internal.js', 'vision_wasm_internal.wasm']);
+  assert.throws(
+    () => selectRequiredMediaPipeWasmFiles(['vision_wasm_internal.js']),
+    /Missing required MediaPipe WASM file/
+  );
+});
+

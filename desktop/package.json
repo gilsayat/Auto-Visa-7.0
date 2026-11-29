@@ -17,6 +17,12 @@
     "productName": "US Visa Photo Automator",
     "compression": "store",
     "asar": true,
+    "npmRebuild": false,
+    "buildDependenciesFromSource": false,
+    "electronLanguages": [
+      "en-US"
+    ],
+    "afterPack": "scripts/prune-electron-bundle.cjs",
     "directories": {
       "output": "release"
     },
@@ -30,7 +36,14 @@
         "from": "../dist",
         "to": "app-web",
         "filter": [
-          "**/*"
+          "**/*",
+          "!assets/ort-wasm-*.wasm",
+          "!assets/aistudio/**",
+          "!sw.js",
+          "!workbox-*.js",
+          "!manifest.webmanifest",
+          "!pwa-*.png",
+          "!apple-touch-icon.png"
         ]
       },
       {

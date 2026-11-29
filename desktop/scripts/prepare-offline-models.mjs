@@ -118,6 +118,11 @@ async function prepareImglyModels() {
   return totalBytes;
 }
 
+const REQUIRED_MEDIAPIPE_WASM_FILES = [
+  'vision_wasm_internal.js',
+  'vision_wasm_internal.wasm',
+];
+
 async function prepareMediaPipeModels() {
   fs.mkdirSync(MEDIAPIPE_WASM_OUT, { recursive: true });
 
@@ -128,14 +133,23 @@ async function prepareMediaPipeModels() {
     );
   }
 
-  let totalBytes = 0;
-  for (const entry of fs.readdirSync(localWasmDir)) {
-    const src = path.join(localWasmDir, entry);
-    const dst = path.join(MEDIAPIPE_WASM_OUT, entry);
-    if (fs.statSync(src).isFile()) {
-      fs.copyFileSync(src, dst);
-      totalBytes += fs.statSync(dst).size;
+  // Remove any stale unused WASM variants (e.g. *_nosimd_* or *_module_*) from previous runs
+  const requiredSet = new Set(REQUIRED_MEDIAPIPE_WASM_FILES);
+  for (const existing of fs.readdirSync(MEDIAPIPE_WASM_OUT)) {
+    if (!requiredSet.has(existing)) {
+      fs.rmSync(path.join(MEDIAPIPE_WASM_OUT, existing), { recursive: true, force: true });
     }
+  }
+
+  let totalBytes = 0;
+  for (const fileName of REQUIRED_MEDIAPIPE_WASM_FILES) {
+    const src = path.join(localWasmDir, fileName);
+    const dst = path.join(MEDIAPIPE_WASM_OUT, fileName);
+    if (!fs.existsSync(src) || !fs.statSync(src).isFile()) {
+      throw new Error(`Required MediaPipe WASM file missing: ${src}`);
+    }
+    fs.copyFileSync(src, dst);
+    totalBytes += fs.statSync(dst).size;
   }
 
   console.log('Downloading MediaPipe FaceLandmarker float16 model...');

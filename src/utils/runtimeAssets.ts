@@ -113,3 +113,23 @@ export function extractRequiredImglyChunks(
 
   return result;
 }
+
+export const REQUIRED_MEDIAPIPE_WASM_FILES = [
+  'vision_wasm_internal.js',
+  'vision_wasm_internal.wasm',
+] as const;
+
+/**
+ * Selects only the SIMD MediaPipe WASM files loaded by Electron x64 (Chromium 134+),
+ * excluding unused *_nosimd_* and *_module_* duplicates (~21.6 MB savings).
+ */
+export function selectRequiredMediaPipeWasmFiles(availableFiles: readonly string[]): string[] {
+  const availableSet = new Set(availableFiles);
+  for (const required of REQUIRED_MEDIAPIPE_WASM_FILES) {
+    if (!availableSet.has(required)) {
+      throw new Error(`Missing required MediaPipe WASM file: ${required}`);
+    }
+  }
+  return [...REQUIRED_MEDIAPIPE_WASM_FILES];
+}
+
