@@ -6,7 +6,16 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const DESKTOP_DIR = path.resolve(__dirname, '..');
 const ROOT_DIR = path.resolve(__dirname, '../..');
-const OUT_DIR = path.join(DESKTOP_DIR, 'offline-models');
+
+function resolveOutDir() {
+  const outIdx = process.argv.indexOf('--out');
+  if (outIdx !== -1 && process.argv[outIdx + 1]) {
+    return path.resolve(process.cwd(), process.argv[outIdx + 1]);
+  }
+  return path.join(DESKTOP_DIR, 'offline-models');
+}
+
+const OUT_DIR = resolveOutDir();
 const IMGLY_OUT = path.join(OUT_DIR, 'imgly');
 const MEDIAPIPE_OUT = path.join(OUT_DIR, 'mediapipe');
 const MEDIAPIPE_WASM_OUT = path.join(MEDIAPIPE_OUT, 'wasm');

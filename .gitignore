@@ -4,5 +4,10 @@ dist/
 desktop/node_modules/
 desktop/offline-models/
 desktop/release/
+src-tauri/target/
+src-tauri/web-dist/
+src-tauri/offline-models/
+src-tauri/gen/
+release-artifacts/
 *.log
 .DS_Store

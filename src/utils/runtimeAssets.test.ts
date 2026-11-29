@@ -89,3 +89,71 @@ test('selectRequiredMediaPipeWasmFiles keeps only SIMD runtime files and drops u
   );
 });
 
+test('createTauriDesktopBridge routes models to http://models.localhost and round-trips binary IPC safely', async () => {
+  const { base64ToBytes, bytesToBase64, createTauriDesktopBridge, resolveAiAssetPaths } =
+    await import('./runtimeAssets');
+
+  // Verify chunked Base64 round-trip on payload > 32 KB (exceeds single chunk boundary)
+  const sample = new Uint8Array(70_000);
+  for (let i = 0; i < sample.length; i++) {
+    sample[i] = (i * 31) & 0xff;
+  }
+  const decoded = base64ToBytes(bytesToBase64(sample));
+  assert.equal(decoded.length, sample.length);
+  assert.equal(decoded[0], sample[0]);
+  assert.equal(decoded[69_999], sample[69_999]);
+
+  const calls: Array<{ cmd: string; args?: Record<string, unknown> }> = [];
+  const mockInvoke = async <T>(cmd: string, args?: Record<string, unknown>): Promise<T> => {
+    calls.push({ cmd, args });
+    if (cmd === 'open_portrait_dialog') {
+      return {
+        cancelled: false,
+        name: 'subject.png',
+        mimeType: 'image/png',
+        dataBase64: bytesToBase64(new Uint8Array([137, 80, 78, 71])),
+      } as T;
+    }
+    if (cmd === 'save_print_dialog') {
+      return { cancelled: false, filePath: 'C:\\Users\\Gil\\Pictures\\VisaReady.jpg' } as T;
+    }
+    return true as T;
+  };
+
+  const bridge = createTauriDesktopBridge(mockInvoke, true);
+  const paths = resolveAiAssetPaths(bridge);
+  assert.equal(paths.isBundledOffline, true);
+  assert.equal(paths.imglyPublicPath, 'http://models.localhost/imgly/');
+  assert.equal(paths.mediapipeWasmBase, 'http://models.localhost/mediapipe/wasm');
+  assert.equal(paths.mediapipeModelPath, 'http://models.localhost/mediapipe/face_landmarker.task');
+
+  const opened = await bridge.openPortraitDialog();
+  assert.equal(opened.cancelled, false);
+  assert.equal(opened.name, 'subject.png');
+  assert.deepEqual(Array.from(opened.bytes ?? []), [137, 80, 78, 71]);
+
+  const saved = await bridge.savePrintDialog('VisaReady.jpg', new Uint8Array([255, 216, 255]));
+  assert.equal(saved.cancelled, false);
+  assert.equal(saved.filePath, 'C:\\Users\\Gil\\Pictures\\VisaReady.jpg');
+
+  const revealed = await bridge.openInExplorer('C:\\Users\\Gil\\Pictures\\VisaReady.jpg');
+  assert.equal(revealed, true);
+  assert.deepEqual(
+    calls.map((c) => c.cmd),
+    ['open_portrait_dialog', 'save_print_dialog', 'open_in_explorer']
+  );
+});
+
+test('isExcludedDesktopWebAsset strips duplicate ONNX WASM and web-only PWA files while keeping app bundles', async () => {
+  const { isExcludedDesktopWebAsset } = await import('./runtimeAssets');
+  assert.equal(isExcludedDesktopWebAsset('assets/ort-wasm-simd-threaded.jsep-D5Jk56-t.wasm'), true);
+  assert.equal(isExcludedDesktopWebAsset('assets/aistudio/image_123.png'), true);
+  assert.equal(isExcludedDesktopWebAsset('sw.js'), true);
+  assert.equal(isExcludedDesktopWebAsset('workbox-835c8c05.js'), true);
+  assert.equal(isExcludedDesktopWebAsset('manifest.webmanifest'), true);
+  assert.equal(isExcludedDesktopWebAsset('index.html'), false);
+  assert.equal(isExcludedDesktopWebAsset('assets/index-xo7erQCx.js'), false);
+  assert.equal(isExcludedDesktopWebAsset('assets/ort.bundle.min-DnfmZ1Xa.js'), false);
+});
+
+

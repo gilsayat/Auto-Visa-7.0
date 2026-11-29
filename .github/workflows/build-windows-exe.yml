@@ -1,4 +1,4 @@
-name: Build Windows Offline EXE
+name: Build Windows Offline EXE (Tauri v2)
 
 on:
   push:
@@ -10,7 +10,7 @@ permissions:
   contents: write
 
 jobs:
-  build-windows-portable:
+  build-windows-tauri:
     runs-on: windows-latest
 
     steps:
@@ -21,6 +21,14 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '22'
+
+      - name: Setup Rust stable toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust build artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
 
       - name: Install web application dependencies
         run: npm install --no-audit --no-fund
@@ -33,22 +41,53 @@ jobs:
       - name: Build production web bundle
         run: npm run build
 
-      - name: Bundle 100% offline AI models (isnet_fp16 + MediaPipe)
-        run: npm run prepare-models --prefix desktop
+      - name: Stage pruned desktop web bundle (strip duplicate 23 MB ONNX WASM)
+        run: node scripts/prepare-tauri-dist.mjs
 
-      - name: Install Electron desktop builder
-        run: npm install --prefix desktop --no-audit --no-fund
+      - name: Bundle 100% offline full-precision AI models (isnet_fp16 + MediaPipe SIMD)
+        run: node desktop/scripts/prepare-offline-models.mjs --out src-tauri/offline-models
 
-      - name: Package single-file portable Windows .exe
-        env:
-          CSC_IDENTITY_AUTO_DISCOVERY: false
-        run: npm run pack:win-portable --prefix desktop
+      - name: Build Tauri v2 Windows Installer (.exe)
+        run: npx --yes @tauri-apps/cli@2 build --bundles nsis
 
-      - name: Upload portable Windows .exe artifact
+      - name: Prepare Windows Setup EXE and Portable ZIP artifacts
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path release-artifacts | Out-Null
+
+          $nsisInstaller = Get-ChildItem -Path "src-tauri/target/release/bundle/nsis" -Filter "*-setup.exe" | Select-Object -First 1
+          if (-not $nsisInstaller) {
+            throw "Tauri NSIS installer was not generated."
+          }
+          $setupDest = "release-artifacts/US-Visa-Photo-Automator-Setup.exe"
+          Copy-Item -Path $nsisInstaller.FullName -Destination $setupDest -Force
+
+          $portableDir = "release-artifacts/portable-staging"
+          New-Item -ItemType Directory -Force -Path $portableDir | Out-Null
+          Copy-Item -Path "src-tauri/target/release/us-visa-photo-automator.exe" -Destination "$portableDir/US-Visa-Photo-Automator.exe" -Force
+          Copy-Item -Path "src-tauri/offline-models" -Destination "$portableDir/offline-models" -Recurse -Force
+          $portableZip = "release-artifacts/US-Visa-Photo-Automator-Portable.zip"
+          Compress-Archive -Path "$portableDir/*" -DestinationPath $portableZip -CompressionLevel Optimal -Force
+          Remove-Item -Path $portableDir -Recurse -Force
+
+          $setupMb = [math]::Round((Get-Item $setupDest).Length / 1MB, 1)
+          $zipMb = [math]::Round((Get-Item $portableZip).Length / 1MB, 1)
+          Write-Host "US-Visa-Photo-Automator-Setup.exe: $setupMb MB"
+          Write-Host "US-Visa-Photo-Automator-Portable.zip: $zipMb MB"
+
+      - name: Upload Windows Setup EXE artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: US-Visa-Photo-Automator-Windows-Setup-x64
+          path: release-artifacts/US-Visa-Photo-Automator-Setup.exe
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload Windows Portable ZIP artifact
         uses: actions/upload-artifact@v4
         with:
           name: US-Visa-Photo-Automator-Windows-Portable-x64
-          path: desktop/release/US-Visa-Photo-Automator-Portable.exe
+          path: release-artifacts/US-Visa-Photo-Automator-Portable.zip
           if-no-files-found: error
           retention-days: 30
 
@@ -57,4 +96,6 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           generate_release_notes: true
-          files: desktop/release/US-Visa-Photo-Automator-Portable.exe
+          files: |
+            release-artifacts/US-Visa-Photo-Automator-Setup.exe
+            release-artifacts/US-Visa-Photo-Automator-Portable.zip

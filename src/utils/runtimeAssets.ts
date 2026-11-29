@@ -53,11 +53,117 @@ export const REQUIRED_IMGLY_RESOURCE_KEYS = [
   '/onnxruntime-web/ort-wasm-simd-threaded.mjs',
 ] as const;
 
+export interface TauriInvokeFn {
+  <T>(cmd: string, args?: Record<string, unknown>): Promise<T>;
+}
+
+interface TauriGlobalRuntime {
+  core?: {
+    invoke?: TauriInvokeFn;
+  };
+}
+
+interface TauriOpenPortraitResponse {
+  cancelled: boolean;
+  name?: string | null;
+  mimeType?: string | null;
+  dataBase64?: string | null;
+}
+
+interface TauriSavePrintResponse {
+  cancelled: boolean;
+  filePath?: string | null;
+}
+
+/**
+ * Chunk-safe Uint8Array -> Base64 encoder (handles multi-megabyte 600 DPI JPEGs without call-stack overflow).
+ */
+export function bytesToBase64(bytes: Uint8Array): string {
+  const CHUNK_SIZE = 0x8000;
+  const parts: string[] = [];
+  for (let i = 0; i < bytes.length; i += CHUNK_SIZE) {
+    const slice = bytes.subarray(i, Math.min(i + CHUNK_SIZE, bytes.length));
+    parts.push(String.fromCharCode(...slice));
+  }
+  return btoa(parts.join(''));
+}
+
+/**
+ * Base64 -> Uint8Array decoder for native desktop file IPC responses.
+ */
+export function base64ToBytes(base64: string): Uint8Array {
+  const binary = atob(base64);
+  const out = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    out[i] = binary.charCodeAt(i);
+  }
+  return out;
+}
+
+export function createTauriDesktopBridge(
+  invoke: TauriInvokeFn,
+  isWindows = true
+): ElectronDesktopBridge {
+  return {
+    isElectron: true,
+    modelsBaseUrl: isWindows ? 'http://models.localhost' : 'models://localhost',
+    appVersion: '1.0.0',
+    async openPortraitDialog(): Promise<ElectronOpenPortraitResult> {
+      const res = await invoke<TauriOpenPortraitResponse>('open_portrait_dialog');
+      if (res.cancelled || !res.dataBase64 || !res.name) {
+        return { cancelled: true };
+      }
+      return {
+        cancelled: false,
+        name: res.name,
+        mimeType: res.mimeType ?? 'image/jpeg',
+        bytes: base64ToBytes(res.dataBase64),
+      };
+    },
+    async savePrintDialog(
+      suggestedName: string,
+      bytes: Uint8Array
+    ): Promise<ElectronSavePrintResult> {
+      const res = await invoke<TauriSavePrintResponse>('save_print_dialog', {
+        suggestedName,
+        dataBase64: bytesToBase64(bytes),
+      });
+      return {
+        cancelled: res.cancelled,
+        filePath: res.filePath ?? undefined,
+      };
+    },
+    async openInExplorer(filePath: string): Promise<boolean> {
+      return await invoke<boolean>('open_in_explorer', { filePath });
+    },
+  };
+}
+
+let cachedTauriBridge: ElectronDesktopBridge | null = null;
+
 export function getElectronDesktopBridge(): ElectronDesktopBridge | null {
   if (typeof window === 'undefined') return null;
-  const candidate = (window as unknown as { electronDesktop?: ElectronDesktopBridge })
-    .electronDesktop;
-  return candidate && candidate.isElectron ? candidate : null;
+
+  const win = window as unknown as {
+    electronDesktop?: ElectronDesktopBridge;
+    __TAURI__?: TauriGlobalRuntime;
+  };
+
+  if (win.electronDesktop?.isElectron) {
+    return win.electronDesktop;
+  }
+
+  const tauriInvoke = win.__TAURI__?.core?.invoke;
+  if (typeof tauriInvoke === 'function') {
+    if (!cachedTauriBridge) {
+      const ua = typeof navigator !== 'undefined' ? navigator.userAgent : '';
+      const isWindows = !ua || /windows/i.test(ua);
+      cachedTauriBridge = createTauriDesktopBridge(tauriInvoke, isWindows);
+    }
+    return cachedTauriBridge;
+  }
+
+  return null;
 }
 
 export function resolveAiAssetPaths(bridge: ElectronDesktopBridge | null): ResolvedAiAssetPaths {
@@ -120,7 +226,7 @@ export const REQUIRED_MEDIAPIPE_WASM_FILES = [
 ] as const;
 
 /**
- * Selects only the SIMD MediaPipe WASM files loaded by Electron x64 (Chromium 134+),
+ * Selects only the SIMD MediaPipe WASM files loaded by Windows desktop WebView2 / Chromium x64,
  * excluding unused *_nosimd_* and *_module_* duplicates (~21.6 MB savings).
  */
 export function selectRequiredMediaPipeWasmFiles(availableFiles: readonly string[]): string[] {
@@ -131,5 +237,24 @@ export function selectRequiredMediaPipeWasmFiles(availableFiles: readonly string
     }
   }
   return [...REQUIRED_MEDIAPIPE_WASM_FILES];
+}
+
+const EXCLUDED_DESKTOP_WEB_EXACT = new Set([
+  'sw.js',
+  'manifest.webmanifest',
+  'apple-touch-icon.png',
+]);
+
+/**
+ * Matches duplicate/web-only assets stripped from desktop web-dist before Tauri embedding
+ * (notably Vite's duplicate 23 MB ort-wasm-*.wasm, which desktop loads from offline-models/imgly/).
+ */
+export function isExcludedDesktopWebAsset(relPosixPath: string): boolean {
+  if (EXCLUDED_DESKTOP_WEB_EXACT.has(relPosixPath)) return true;
+  if (/^workbox-.*\.js$/i.test(relPosixPath)) return true;
+  if (/^pwa-.*\.png$/i.test(relPosixPath)) return true;
+  if (relPosixPath.startsWith('assets/aistudio/')) return true;
+  if (/^assets\/ort-wasm-.*\.wasm$/i.test(relPosixPath)) return true;
+  return false;
 }
 
