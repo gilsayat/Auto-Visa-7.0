@@ -225,7 +225,7 @@ fn main() {
             saved_output_paths: Mutex::new(HashSet::new()),
         })
         .register_uri_scheme_protocol("models", |ctx, request| {
-            if request.method() == Method::OPTIONS {
+            if *request.method() == Method::OPTIONS {
                 return build_cors_response(StatusCode::NO_CONTENT, "text/plain", Vec::new());
             }
 
@@ -249,7 +249,7 @@ fn main() {
             match fs::read(&target) {
                 Ok(bytes) => {
                     let mime = guess_mime(&target);
-                    let body = if request.method() == Method::HEAD {
+                    let body = if *request.method() == Method::HEAD {
                         Vec::new()
                     } else {
                         bytes

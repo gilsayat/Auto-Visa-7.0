@@ -50,8 +50,7 @@
         "installMode": "currentUser",
         "compression": "lzma",
         "displayLanguageSelector": false,
-        "installerIcon": "icons/icon.ico",
-        "uninstallDisplayName": "US Visa Photo Automator"
+        "installerIcon": "icons/icon.ico"
       }
     }
   }
