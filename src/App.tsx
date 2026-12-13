@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { InstallGuideDialog, ShortcutsDialog } from './components/DesktopDialogs';
+import { EmptyLogoPreview } from './components/EmptyLogoPreview';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { VisaBlueprintOverlay } from './components/VisaBlueprintOverlay';
 import { WindowsStatusBar } from './components/WindowsStatusBar';
@@ -1305,43 +1306,7 @@ export function App() {
             }`}
           >
             {!hasImage && (
-              <div className="flex h-full w-full flex-col items-center justify-center px-6 text-center">
-                <svg
-                  width="44"
-                  height="44"
-                  viewBox="0 0 44 44"
-                  fill="none"
-                  aria-hidden="true"
-                  className="mb-4 text-[#6B6B76]"
-                >
-                  <rect
-                    x="5"
-                    y="5"
-                    width="34"
-                    height="34"
-                    rx="4"
-                    stroke="currentColor"
-                    strokeWidth="1.5"
-                  />
-                  <circle cx="22" cy="18" r="5.5" stroke="currentColor" strokeWidth="1.5" />
-                  <path
-                    d="M12.5 34.5C14.2 29.8 17.7 27.5 22 27.5C26.3 27.5 29.8 29.8 31.5 34.5"
-                    stroke="currentColor"
-                    strokeWidth="1.5"
-                    strokeLinecap="round"
-                  />
-                </svg>
-                <p className="text-[15px] font-medium text-[#D4D4D8]">Drop portrait here</p>
-                <p className="mt-1 text-[12px] text-[#787882]">JPEG, PNG, or WebP</p>
-                <button
-                  type="button"
-                  onClick={handleOpenPortrait}
-                  disabled={isProcessing}
-                  className="mt-5 h-[34px] cursor-pointer rounded-[4px] border border-[#32323A] bg-[#1E1E23] px-4 text-[12px] font-medium text-[#F4F4F5] transition-colors hover:bg-[#282830] disabled:opacity-50"
-                >
-                  Open Portrait
-                </button>
-              </div>
+              <EmptyLogoPreview onOpenPortrait={handleOpenPortrait} disabled={isProcessing} />
             )}
 
             <canvas

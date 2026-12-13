@@ -11,7 +11,7 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: [
         'app.ico',
-        'icon.svg',
+        'usva-logo.png',
         'apple-touch-icon.png',
         'pwa-192x192.png',
         'pwa-512x512.png',

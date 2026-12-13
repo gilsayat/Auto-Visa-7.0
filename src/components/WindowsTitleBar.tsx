@@ -88,8 +88,26 @@ export const WindowsTitleBar: React.FC<WindowsTitleBarProps> = ({
       ref={barRef}
       className="relative z-40 flex h-[34px] shrink-0 items-center justify-between border-b border-[#232327] bg-[#151518] px-2"
     >
-      {/* Left: Clean Native Menu Bar (App title already lives in OS title bar) */}
-      <nav aria-label="Application Menu" className="flex items-center gap-0.5">
+      {/* Left: Brand Mark (Web only; Windows desktop already shows the icon in the OS title bar) + Native Menu Bar */}
+      <div className="flex items-center gap-1.5">
+        {!isBundledElectron && (
+          <>
+            <div className="flex items-center gap-1.5 pr-1 pl-0.5 select-none">
+              <img
+                src="/usva-logo.png"
+                alt="GS USVA"
+                width={20}
+                height={20}
+                referrerPolicy="no-referrer"
+                draggable={false}
+                data-testid="menubar-logo"
+                className="h-5 w-5 shrink-0 object-contain"
+              />
+            </div>
+            <span aria-hidden="true" className="h-3.5 w-[1px] shrink-0 bg-[#28282E]" />
+          </>
+        )}
+        <nav aria-label="Application Menu" className="flex items-center gap-0.5">
         {/* FILE MENU */}
         <div className="relative">
           <button
@@ -328,7 +346,8 @@ export const WindowsTitleBar: React.FC<WindowsTitleBarProps> = ({
             </div>
           )}
         </div>
-      </nav>
+        </nav>
+      </div>
 
       {/* Right: Web/PWA-only offline cache & install actions (completely clean in bundled desktop app) */}
       {!isBundledElectron && (

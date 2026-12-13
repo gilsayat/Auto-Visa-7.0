@@ -25,3 +25,204 @@
 .animate-indeterminate {
   animation: indeterminate-bar 1.3s ease-in-out infinite;
 }
+
+/* Continuous 4.8s ID-photo studio capture loop (GPU compositor-only transform & opacity) */
+@keyframes id-vf-brackets {
+  0%,
+  12% {
+    transform: scale(1.13);
+    opacity: 0.48;
+  }
+  26%,
+  66% {
+    transform: scale(1);
+    opacity: 0.2;
+  }
+  70% {
+    transform: scale(0.97);
+    opacity: 0.35;
+  }
+  84%,
+  100% {
+    transform: scale(1.13);
+    opacity: 0.48;
+  }
+}
+
+@keyframes id-vf-lock {
+  0%,
+  20% {
+    transform: scale(1.1);
+    opacity: 0;
+  }
+  29%,
+  64% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  69% {
+    transform: scale(0.975);
+    opacity: 0.9;
+  }
+  78%,
+  100% {
+    transform: scale(1.06);
+    opacity: 0;
+  }
+}
+
+@keyframes id-vf-guides {
+  0%,
+  16% {
+    opacity: 0.35;
+  }
+  30%,
+  66% {
+    opacity: 1;
+  }
+  82%,
+  100% {
+    opacity: 0.35;
+  }
+}
+
+@keyframes id-vf-logo {
+  0%,
+  20% {
+    transform: scale(0.98);
+  }
+  30%,
+  65% {
+    transform: scale(1.015);
+  }
+  69% {
+    transform: scale(0.975);
+  }
+  74% {
+    transform: scale(1.03);
+  }
+  84%,
+  100% {
+    transform: scale(0.98);
+  }
+}
+
+@keyframes id-vf-scan {
+  0%,
+  36% {
+    transform: translateY(-40px);
+    opacity: 0;
+  }
+  40% {
+    transform: translateY(-16px);
+    opacity: 0.95;
+  }
+  61% {
+    transform: translateY(192px);
+    opacity: 0.95;
+  }
+  65%,
+  100% {
+    transform: translateY(212px);
+    opacity: 0;
+  }
+}
+
+@keyframes id-vf-shutter {
+  0%,
+  65% {
+    transform: scaleY(0);
+    opacity: 0;
+  }
+  68.5% {
+    transform: scaleY(0.24);
+    opacity: 0.9;
+  }
+  72%,
+  100% {
+    transform: scaleY(0);
+    opacity: 0;
+  }
+}
+
+@keyframes id-vf-flash {
+  0%,
+  68% {
+    transform: scale(0.88);
+    opacity: 0;
+  }
+  71.5% {
+    transform: scale(1.03);
+    opacity: 0.92;
+  }
+  81%,
+  100% {
+    transform: scale(1.08);
+    opacity: 0;
+  }
+}
+
+.id-vf-brackets {
+  animation: id-vf-brackets 4.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  will-change: transform, opacity;
+}
+
+.id-vf-lock {
+  animation: id-vf-lock 4.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  will-change: transform, opacity;
+}
+
+.id-vf-guides {
+  animation: id-vf-guides 4.8s ease-in-out infinite;
+  will-change: opacity;
+}
+
+.id-vf-logo {
+  animation: id-vf-logo 4.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  will-change: transform;
+}
+
+.id-vf-scan {
+  animation: id-vf-scan 4.8s cubic-bezier(0.35, 0, 0.25, 1) infinite;
+  will-change: transform, opacity;
+}
+
+.id-vf-shutter-top,
+.id-vf-shutter-bottom {
+  animation: id-vf-shutter 4.8s ease-out infinite;
+  will-change: transform, opacity;
+}
+
+.id-vf-flash {
+  animation: id-vf-flash 4.8s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+  will-change: transform, opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .id-vf-brackets,
+  .id-vf-lock,
+  .id-vf-guides,
+  .id-vf-logo,
+  .id-vf-scan,
+  .id-vf-shutter-top,
+  .id-vf-shutter-bottom,
+  .id-vf-flash {
+    animation: none;
+  }
+
+  .id-vf-brackets {
+    opacity: 0.4;
+  }
+
+  .id-vf-lock {
+    opacity: 0.85;
+  }
+
+  .id-vf-scan,
+  .id-vf-shutter-top,
+  .id-vf-shutter-bottom,
+  .id-vf-flash {
+    opacity: 0;
+  }
+}
+

@@ -40,7 +40,14 @@ export const InstallGuideDialog: React.FC<InstallGuideDialogProps> = ({
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center gap-3">
-          <img src="/icon.svg" alt="" className="h-9 w-9 rounded-[6px]" />
+          <img
+            src="/usva-logo.png"
+            alt="GS USVA"
+            width={36}
+            height={36}
+            referrerPolicy="no-referrer"
+            className="h-9 w-9 shrink-0 object-contain"
+          />
           <div>
             <h2 id="install-dialog-title" className="text-[16px] font-bold text-white">
               Install as an Offline Windows App
